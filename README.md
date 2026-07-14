@@ -33,6 +33,30 @@ http://192.168.1.10:5000
 
 Pastikan port `5000` dibuka di firewall VM.
 
+
+## Kenapa cukup `python app.py`?
+
+Aplikasi ini tetap memakai beberapa protokol, tetapi dibuat dalam satu proses agar mudah dijalankan di VM:
+
+- Flask web server berjalan di port `5000` untuk UI browser.
+- TCP upload server otomatis berjalan sebagai background thread di `127.0.0.1:9001`.
+- UDP streaming dibuat saat user menonton video: file dikirim lewat socket UDP lokal, lalu hasilnya diteruskan ke browser.
+
+Jadi walaupun terminalnya hanya menjalankan `python app.py`, di dalamnya tetap ada web server, TCP socket server, dan UDP socket relay.
+
+## Log server
+
+Login berhasil dan live chat akan tampil di terminal server dan tersimpan di:
+
+```bash
+logs/server.log
+```
+
+Untuk melihat log secara realtime di VM:
+
+```bash
+tail -f logs/server.log
+```
 ## Email verifikasi
 
 Mode paling sederhana untuk demo:
@@ -111,6 +135,7 @@ Live chat tersedia di halaman `Tonton UDP`. Semua pengguna yang sedang membuka h
 - `POST /chat/send` untuk mengirim pesan.
 
 Browser mengambil pesan baru otomatis setiap 2 detik, jadi tidak perlu library tambahan.
+
 ## Catatan demo
 
 Gunakan file video kecil. Format MP4/WebM lebih mudah diputar browser. Jika MP4 tertentu tidak langsung tampil, coba video MP4 lain yang sudah web-friendly atau WebM.

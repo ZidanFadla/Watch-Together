@@ -7,7 +7,7 @@ from functools import wraps
 
 from flask import Flask, Response, flash, jsonify, redirect, render_template, request, session, url_for
 
-from config import SECRET_KEY, TCP_HOST, TCP_PORT, UPLOAD_DIR
+from config import LOG_DIR, SECRET_KEY, TCP_HOST, TCP_PORT, UPLOAD_DIR
 from emailer import send_login_notification_email, send_verification_email
 from tcp_upload_server import TcpUploadServer, send_file_via_tcp
 from udp_stream import stream_file_over_udp
@@ -21,6 +21,15 @@ tcp_server.start()
 
 chat_lock = threading.Lock()
 chat_messages = []
+
+
+def write_server_log(event, detail):
+    os.makedirs(LOG_DIR, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{timestamp}] {event}: {detail}"
+    print(line, flush=True)
+    with open(os.path.join(LOG_DIR, "server.log"), "a", encoding="utf-8") as log_file:
+        log_file.write(line + "\n")
 
 
 def login_required(view):
@@ -77,10 +86,13 @@ def verify():
         if code == session.get("verification_code"):
             session["user_email"] = session.pop("pending_email")
             session.pop("verification_code", None)
+            client_ip = request.remote_addr or "-"
+            write_server_log("LOGIN_SUCCESS", f"email={session['user_email']} ip={client_ip}")
             try:
-                send_login_notification_email(session["user_email"], request.remote_addr or "-")
+                send_login_notification_email(session["user_email"], client_ip)
                 flash("Login berhasil. Notifikasi login sudah dikirim ke email.", "success")
             except Exception as exc:
+                write_server_log("LOGIN_EMAIL_FAILED", f"email={session['user_email']} error={exc}")
                 flash(f"Login berhasil, tapi notifikasi email gagal dikirim: {exc}", "error")
             return redirect(url_for("dashboard"))
         flash("Kode verifikasi salah.", "error")
@@ -155,6 +167,7 @@ def chat_send():
     with chat_lock:
         chat_messages.append(entry)
         del chat_messages[:-100]
+    write_server_log("CHAT", f"{entry['user']}: {entry['message']}")
     return jsonify({"ok": True, "message": entry})
 
 

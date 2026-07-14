@@ -23,6 +23,7 @@ _load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
 OUTBOX_DIR = os.path.join(BASE_DIR, "outbox")
+LOG_DIR = os.path.join(BASE_DIR, "logs")
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-this")
 

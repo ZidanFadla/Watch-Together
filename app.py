@@ -126,10 +126,19 @@ def upload():
         flash("Pilih file video dulu.", "error")
         return redirect(url_for("dashboard"))
 
+    original_name = uploaded.filename
     result = send_file_via_tcp(TCP_HOST, TCP_PORT, uploaded)
     if result.get("ok"):
+        write_server_log(
+            "TCP_UPLOAD",
+            f"user={session['user_email']} file={result['filename']} size={result['size']} bytes original={original_name}",
+        )
         flash(f"Upload lewat TCP berhasil: {result['filename']}", "success")
     else:
+        write_server_log(
+            "TCP_UPLOAD_FAILED",
+            f"user={session['user_email']} file={original_name} error={result.get('error', 'unknown error')}",
+        )
         flash(f"Upload gagal: {result.get('error', 'unknown error')}", "error")
     return redirect(url_for("dashboard"))
 
@@ -180,6 +189,7 @@ def udp_stream(filename):
         return "Video tidak ditemukan", 404
 
     content_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    write_server_log("UDP_STREAM_START", f"user={session['user_email']} file={safe_name}")
     return Response(stream_file_over_udp(path), mimetype=content_type)
 
 

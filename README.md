@@ -46,7 +46,14 @@ Jadi walaupun terminalnya hanya menjalankan `python app.py`, di dalamnya tetap a
 
 ## Log server
 
-Login berhasil dan live chat akan tampil di terminal server dan tersimpan di:
+Log HTTP bawaan seperti `GET /chat/messages` sengaja dimatikan agar terminal tidak ramai. Terminal server hanya menampilkan log penting seperti:
+
+- `LOGIN_SUCCESS` saat user berhasil login.
+- `TCP_UPLOAD` saat user upload video melalui TCP.
+- `UDP_STREAM_START` saat user mulai menonton video melalui UDP relay.
+- `CHAT` saat user mengirim live chat.
+
+Semua log penting juga tersimpan di:
 
 ```bash
 logs/server.log

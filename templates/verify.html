@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="auth-panel">
+  <h1>Verifikasi Email</h1>
+  <p>Kode login dikirim untuk {{ email }}.</p>
+  <form action="{{ url_for('verify') }}" method="post" class="form">
+    <label for="code">Kode 6 digit</label>
+    <input id="code" name="code" inputmode="numeric" maxlength="6" placeholder="123456" required autofocus>
+    <button type="submit">Masuk</button>
+  </form>
+</section>
+{% endblock %}

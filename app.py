@@ -1,0 +1,136 @@
+﻿import mimetypes
+import os
+import random
+from functools import wraps
+
+from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
+
+from config import SECRET_KEY, TCP_HOST, TCP_PORT, UPLOAD_DIR
+from emailer import send_verification_email
+from tcp_upload_server import TcpUploadServer, send_file_via_tcp
+from udp_stream import stream_file_over_udp
+
+
+app = Flask(__name__)
+app.secret_key = SECRET_KEY
+
+tcp_server = TcpUploadServer(TCP_HOST, TCP_PORT, UPLOAD_DIR)
+tcp_server.start()
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("user_email"):
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+@app.route("/", methods=["GET"])
+def index():
+    if not session.get("user_email"):
+        return redirect(url_for("login"))
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        if not email or "@" not in email:
+            flash("Masukkan email yang valid.", "error")
+            return render_template("login.html")
+
+        code = f"{random.randint(100000, 999999)}"
+        session["pending_email"] = email
+        session["verification_code"] = code
+        delivery = send_verification_email(email, code)
+        if delivery == "smtp":
+            flash("Kode verifikasi sudah dikirim ke email.", "success")
+        else:
+            flash("Mode demo: kode masuk ke outbox/emails.log dan terminal server.", "success")
+        return redirect(url_for("verify"))
+
+    return render_template("login.html")
+
+
+@app.route("/verify", methods=["GET", "POST"])
+def verify():
+    if not session.get("pending_email"):
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        code = request.form.get("code", "").strip()
+        if code == session.get("verification_code"):
+            session["user_email"] = session.pop("pending_email")
+            session.pop("verification_code", None)
+            flash("Login berhasil.", "success")
+            return redirect(url_for("dashboard"))
+        flash("Kode verifikasi salah.", "error")
+
+    return render_template("verify.html", email=session.get("pending_email"))
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.route("/dashboard", methods=["GET"])
+@login_required
+def dashboard():
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    videos = []
+    for name in sorted(os.listdir(UPLOAD_DIR), reverse=True):
+        path = os.path.join(UPLOAD_DIR, name)
+        if os.path.isfile(path):
+            videos.append({"name": name, "size": os.path.getsize(path)})
+    return render_template("dashboard.html", videos=videos, tcp_host=TCP_HOST, tcp_port=TCP_PORT)
+
+
+@app.route("/upload", methods=["POST"])
+@login_required
+def upload():
+    uploaded = request.files.get("video")
+    if not uploaded or not uploaded.filename:
+        flash("Pilih file video dulu.", "error")
+        return redirect(url_for("dashboard"))
+
+    result = send_file_via_tcp(TCP_HOST, TCP_PORT, uploaded)
+    if result.get("ok"):
+        flash(f"Upload lewat TCP berhasil: {result['filename']}", "success")
+    else:
+        flash(f"Upload gagal: {result.get('error', 'unknown error')}", "error")
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/watch/<path:filename>", methods=["GET"])
+@login_required
+def watch(filename):
+    safe_name = os.path.basename(filename)
+    path = os.path.join(UPLOAD_DIR, safe_name)
+    if not os.path.isfile(path):
+        flash("Video tidak ditemukan.", "error")
+        return redirect(url_for("dashboard"))
+    return render_template("watch.html", filename=safe_name)
+
+
+@app.route("/udp-stream/<path:filename>", methods=["GET"])
+@login_required
+def udp_stream(filename):
+    safe_name = os.path.basename(filename)
+    path = os.path.join(UPLOAD_DIR, safe_name)
+    if not os.path.isfile(path):
+        return "Video tidak ditemukan", 404
+
+    content_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    return Response(stream_file_over_udp(path), mimetype=content_type)
+
+
+if __name__ == "__main__":
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    app.run(host="0.0.0.0", port=5000, debug=False)
+

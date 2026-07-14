@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="watch">
+  <div class="watch-head">
+    <div>
+      <h1>{{ filename }}</h1>
+      <p>Stream video dikirim melalui UDP di sisi server, lalu diteruskan ke browser.</p>
+    </div>
+    <a class="button small" href="{{ url_for('dashboard') }}">Kembali</a>
+  </div>
+
+  <video class="player" src="{{ url_for('udp_stream', filename=filename) }}" controls autoplay muted></video>
+</section>
+{% endblock %}

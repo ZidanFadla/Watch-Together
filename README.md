@@ -52,6 +52,38 @@ python app.py
 
 Untuk Gmail, gunakan App Password, bukan password utama akun.
 
+### Setup Gmail di VM
+
+1. Aktifkan 2-Step Verification di akun Gmail.
+2. Buka Google Account -> Security -> App passwords.
+3. Buat App Password untuk aplikasi ini.
+4. Di folder project VM, buat file `.env`:
+
+```bash
+cp .env.example .env
+nano .env
+```
+
+Isi seperti ini:
+
+```env
+SECRET_KEY=ganti-dengan-teks-random
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=emailkamu@gmail.com
+SMTP_PASSWORD=app_password_gmail_16_digit
+SMTP_FROM=emailkamu@gmail.com
+SMTP_TLS=1
+```
+
+Jalankan ulang server:
+
+```bash
+python app.py
+```
+
+Saat user login, kode verifikasi akan dikirim ke alamat email yang dimasukkan di halaman login.
+
 ## Alur protokol
 
 Upload:
@@ -71,3 +103,4 @@ Browser tidak bisa membuka socket UDP langsung, jadi UDP dipakai di sisi server 
 ## Catatan demo
 
 Gunakan file video kecil. Format MP4/WebM lebih mudah diputar browser. Jika MP4 tertentu tidak langsung tampil, coba video MP4 lain yang sudah web-friendly atau WebM.
+

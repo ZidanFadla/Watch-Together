@@ -1,4 +1,4 @@
-﻿import mimetypes
+import mimetypes
 import os
 import random
 from functools import wraps
@@ -46,11 +46,17 @@ def login():
         code = f"{random.randint(100000, 999999)}"
         session["pending_email"] = email
         session["verification_code"] = code
-        delivery = send_verification_email(email, code)
-        if delivery == "smtp":
-            flash("Kode verifikasi sudah dikirim ke email.", "success")
-        else:
-            flash("Mode demo: kode masuk ke outbox/emails.log dan terminal server.", "success")
+        try:
+            delivery = send_verification_email(email, code)
+            if delivery == "smtp":
+                flash("Kode verifikasi sudah dikirim ke Gmail.", "success")
+            else:
+                flash("Mode demo: kode masuk ke outbox/emails.log dan terminal server.", "success")
+        except Exception as exc:
+            session.pop("pending_email", None)
+            session.pop("verification_code", None)
+            flash(f"Gagal mengirim email: {exc}", "error")
+            return render_template("login.html")
         return redirect(url_for("verify"))
 
     return render_template("login.html")
@@ -133,4 +139,5 @@ def udp_stream(filename):
 if __name__ == "__main__":
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     app.run(host="0.0.0.0", port=5000, debug=False)
+
 

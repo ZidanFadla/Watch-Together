@@ -4,6 +4,8 @@ Aplikasi web sederhana untuk tugas socket programming:
 
 - UI berbasis website.
 - Login memakai email dan kode verifikasi.
+- Notifikasi email setelah login berhasil.
+- Live chat sederhana saat menonton video.
 - Upload file lewat custom TCP socket server.
 - Streaming video lewat UDP relay di sisi server.
 - Client memakai browser, server bisa dijalankan di VM.
@@ -82,7 +84,7 @@ Jalankan ulang server:
 python app.py
 ```
 
-Saat user login, kode verifikasi akan dikirim ke alamat email yang dimasukkan di halaman login.
+Saat user login, kode verifikasi akan dikirim ke alamat email yang dimasukkan di halaman login. Setelah kode benar dan login berhasil, sistem juga mengirim email notifikasi login berhasil.
 
 ## Alur protokol
 
@@ -100,6 +102,15 @@ File di uploads/ -> UDP sender -> UDP receiver -> Flask Response -> browser vide
 
 Browser tidak bisa membuka socket UDP langsung, jadi UDP dipakai di sisi server lalu hasilnya diteruskan ke web player.
 
+
+## Live chat
+
+Live chat tersedia di halaman `Tonton UDP`. Semua pengguna yang sedang membuka halaman nonton memakai room chat yang sama. Implementasinya dibuat sederhana dengan endpoint Flask:
+
+- `GET /chat/messages` untuk mengambil pesan terbaru.
+- `POST /chat/send` untuk mengirim pesan.
+
+Browser mengambil pesan baru otomatis setiap 2 detik, jadi tidak perlu library tambahan.
 ## Catatan demo
 
 Gunakan file video kecil. Format MP4/WebM lebih mudah diputar browser. Jika MP4 tertentu tidak langsung tampil, coba video MP4 lain yang sudah web-friendly atau WebM.

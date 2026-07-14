@@ -13,7 +13,23 @@ def send_verification_email(to_email, code):
         f"Kode verifikasi login kamu adalah: {code}\n\n"
         "Masukkan kode ini di halaman verifikasi untuk masuk.\n"
     )
+    return _send_email(to_email, subject, body, demo_label=f"verification code: {code}")
 
+
+def send_login_notification_email(to_email, ip_address="-"):
+    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    subject = "Notifikasi Login Watch Together"
+    body = (
+        "Halo,\n\n"
+        "Akun kamu berhasil login ke aplikasi Watch Together.\n\n"
+        f"Waktu login: {timestamp}\n"
+        f"IP client: {ip_address}\n\n"
+        "Jika ini memang kamu, email ini hanya sebagai notifikasi.\n"
+    )
+    return _send_email(to_email, subject, body, demo_label="login notification")
+
+
+def _send_email(to_email, subject, body, demo_label):
     if SMTP_HOST and SMTP_USER and SMTP_PASSWORD:
         message = EmailMessage()
         message["Subject"] = subject
@@ -33,5 +49,5 @@ def send_verification_email(to_email, code):
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with open(log_path, "a", encoding="utf-8") as outbox:
         outbox.write(f"[{timestamp}] To: {to_email}\nSubject: {subject}\n{body}\n---\n")
-    print(f"[EMAIL DEMO] To {to_email} | verification code: {code}")
+    print(f"[EMAIL DEMO] To {to_email} | {demo_label}")
     return "outbox"

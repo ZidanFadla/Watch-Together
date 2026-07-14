@@ -1,12 +1,14 @@
 import mimetypes
 import os
 import random
+import threading
+from datetime import datetime
 from functools import wraps
 
-from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
+from flask import Flask, Response, flash, jsonify, redirect, render_template, request, session, url_for
 
 from config import SECRET_KEY, TCP_HOST, TCP_PORT, UPLOAD_DIR
-from emailer import send_verification_email
+from emailer import send_login_notification_email, send_verification_email
 from tcp_upload_server import TcpUploadServer, send_file_via_tcp
 from udp_stream import stream_file_over_udp
 
@@ -16,6 +18,9 @@ app.secret_key = SECRET_KEY
 
 tcp_server = TcpUploadServer(TCP_HOST, TCP_PORT, UPLOAD_DIR)
 tcp_server.start()
+
+chat_lock = threading.Lock()
+chat_messages = []
 
 
 def login_required(view):
@@ -72,7 +77,11 @@ def verify():
         if code == session.get("verification_code"):
             session["user_email"] = session.pop("pending_email")
             session.pop("verification_code", None)
-            flash("Login berhasil.", "success")
+            try:
+                send_login_notification_email(session["user_email"], request.remote_addr or "-")
+                flash("Login berhasil. Notifikasi login sudah dikirim ke email.", "success")
+            except Exception as exc:
+                flash(f"Login berhasil, tapi notifikasi email gagal dikirim: {exc}", "error")
             return redirect(url_for("dashboard"))
         flash("Kode verifikasi salah.", "error")
 
@@ -122,6 +131,31 @@ def watch(filename):
         flash("Video tidak ditemukan.", "error")
         return redirect(url_for("dashboard"))
     return render_template("watch.html", filename=safe_name)
+
+
+@app.route("/chat/messages", methods=["GET"])
+@login_required
+def chat_messages_route():
+    with chat_lock:
+        return jsonify(chat_messages[-50:])
+
+
+@app.route("/chat/send", methods=["POST"])
+@login_required
+def chat_send():
+    message = request.form.get("message", "").strip()
+    if not message:
+        return jsonify({"ok": False, "error": "Pesan kosong"}), 400
+
+    entry = {
+        "user": session["user_email"],
+        "message": message[:300],
+        "time": datetime.now().strftime("%H:%M"),
+    }
+    with chat_lock:
+        chat_messages.append(entry)
+        del chat_messages[:-100]
+    return jsonify({"ok": True, "message": entry})
 
 
 @app.route("/udp-stream/<path:filename>", methods=["GET"])

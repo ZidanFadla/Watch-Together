@@ -24,6 +24,11 @@ chat_messages = []
 
 
 def write_server_log(event, detail):
+    # Filter ketat: Hanya izinkan 4 event utama ini untuk dicetak dan dicatat
+    allowed_events = ["LOGIN_SUCCESS", "TCP_UPLOAD", "CHAT", "UDP_STREAM_START"]
+    if event not in allowed_events:
+        return
+
     os.makedirs(LOG_DIR, exist_ok=True)
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     line = f"[{timestamp}] {event}: {detail}"
@@ -87,12 +92,15 @@ def verify():
             session["user_email"] = session.pop("pending_email")
             session.pop("verification_code", None)
             client_ip = request.remote_addr or "-"
+            
+            # Logger Login Sukses (Aktif)
             write_server_log("LOGIN_SUCCESS", f"email={session['user_email']} ip={client_ip}")
+            
             try:
                 send_login_notification_email(session["user_email"], client_ip)
                 flash("Login berhasil. Notifikasi login sudah dikirim ke email.", "success")
             except Exception as exc:
-                write_server_log("LOGIN_EMAIL_FAILED", f"email={session['user_email']} error={exc}")
+                # Log kegagalan email dihapus agar tidak spam
                 flash(f"Login berhasil, tapi notifikasi email gagal dikirim: {exc}", "error")
             return redirect(url_for("dashboard"))
         flash("Kode verifikasi salah.", "error")
@@ -129,16 +137,14 @@ def upload():
     original_name = uploaded.filename
     result = send_file_via_tcp(TCP_HOST, TCP_PORT, uploaded)
     if result.get("ok"):
+        # Logger Upload Sukses via TCP (Aktif)
         write_server_log(
             "TCP_UPLOAD",
             f"user={session['user_email']} file={result['filename']} size={result['size']} bytes original={original_name}",
         )
         flash(f"Upload lewat TCP berhasil: {result['filename']}", "success")
     else:
-        write_server_log(
-            "TCP_UPLOAD_FAILED",
-            f"user={session['user_email']} file={original_name} error={result.get('error', 'unknown error')}",
-        )
+        # Log gagal upload dimatikan agar tidak spam
         flash(f"Upload gagal: {result.get('error', 'unknown error')}", "error")
     return redirect(url_for("dashboard"))
 
@@ -176,6 +182,8 @@ def chat_send():
     with chat_lock:
         chat_messages.append(entry)
         del chat_messages[:-100]
+        
+    # Logger Chat via TCP (Aktif)
     write_server_log("CHAT", f"{entry['user']}: {entry['message']}")
     return jsonify({"ok": True, "message": entry})
 
@@ -189,6 +197,8 @@ def udp_stream(filename):
         return "Video tidak ditemukan", 404
 
     content_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    
+    # Logger Video Stream via UDP (Aktif)
     write_server_log("UDP_STREAM_START", f"user={session['user_email']} file={safe_name}")
     return Response(stream_file_over_udp(path), mimetype=content_type)
 
@@ -196,5 +206,3 @@ def udp_stream(filename):
 if __name__ == "__main__":
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     app.run(host="0.0.0.0", port=5000, debug=False)
-
-

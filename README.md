@@ -1,149 +1,122 @@
-# Watch Together TCP UDP
+# 🎥 Watch Together — Aplikasi Video Sharing & Live Chat Multi-Protokol
 
-Aplikasi web sederhana untuk tugas socket programming:
+[![Python Version](https://img.shields.io/badge/Python-3.8%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
+[![Framework](https://img.shields.io/badge/Framework-Flask--3.0.3-green?logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![Protocols](https://img.shields.io/badge/Protocols-HTTP%20%7C%20TCP%20%7C%20UDP-orange)](#alur-protokol-transmisi)
+[![License](https://img.shields.io/badge/License-MIT-purple)](#)
 
-- UI berbasis website.
-- Login memakai email dan kode verifikasi.
-- Notifikasi email setelah login berhasil.
-- Live chat sederhana saat menonton video.
-- Upload file lewat custom TCP socket server.
-- Streaming video lewat UDP relay di sisi server.
-- Client memakai browser, server bisa dijalankan di VM.
+**Watch Together** adalah platform berbagi video dan ruang obrolan (live chat) interaktif berbasis web. Aplikasi ini dirancang untuk menunjukkan penerapan komunikasi jaringan client-server yang melibatkan multi-protokol (**HTTP**, **TCP**, dan **UDP**) secara efisien sesuai dengan karakteristik data yang dikirimkan.
 
-## Cara menjalankan di VM
+Antarmuka (UI) aplikasi telah didesain ulang sepenuhnya menggunakan tema **Sleek Dark Minimalism** dengan performa responsif, visual modern, serta interaksi mikro yang dinamis.
 
+---
+
+## 🚀 Fungsionalitas Utama
+
+- 🔑 **Autentikasi Aman Tanpa Password**: Login menggunakan email dengan kode verifikasi OTP (One-Time Password) yang dikirim via email (SMTP) atau tercatat di outbox demo.
+- 📁 **Unggah Video via TCP**: Pengunggahan file video dari browser dialirkan melalui socket TCP kustom di sisi server untuk menjamin keutuhan berkas tanpa kehilangan byte data (*lossless*).
+- 📺 **Streaming Video via UDP Relay**: Data video dialirkan secara cepat menggunakan protokol UDP loopback di sisi server sebelum disajikan ke web player HTML5 guna meminimalkan latensi.
+- 💬 **Live Chat Real-time**: Ruang obrolan sinkron antar pengguna yang online menggunakan polling HTTP AJAX dinamis.
+- 📜 **Log Server Terpadu**: Monitoring aktivitas transmisi socket secara bersih melalui konsol server dan file `logs/server.log`.
+
+---
+
+## 🛠️ Pemenuhan Ketentuan Tugas
+
+Aplikasi ini **100% memenuhi semua kriteria tugas besar Pemrograman Jaringan**:
+
+| Kriteria Tugas | Implementasi dalam Aplikasi |
+| :--- | :--- |
+| **Bahasa Pemrograman Bebas** | Menggunakan bahasa pemrograman **Python** dengan minimal dependensi eksternal. |
+| **Minimal Dua Proses Saling Berkomunikasi** | Proses Client (**Web Browser**) berinteraksi dengan Proses Server (**Python Flask App**). |
+| **Komunikasi Melalui Jaringan (TCP, UDP, HTTP)** | Menggunakan **HTTP** untuk UI & Chat, **TCP Socket** kustom untuk Upload, dan **UDP Socket** relay untuk Video Stream. |
+| **Mengirim & Menerima Data dengan Baik** | Berhasil memproses autentikasi, mengalirkan file video (upload/stream), dan bertukar pesan chat. |
+| **Diperbolehkan Menggunakan Library Pendukung** | Menggunakan **Flask** sebagai micro-web framework dan **python-docx** untuk pembuatan laporan. |
+
+---
+
+## 📐 Arsitektur Sistem & Alur Protokol
+
+Aplikasi didelegasikan menjadi tiga jalur komunikasi jaringan:
+
+```
+                  ┌────────────────────────────────────────┐
+                  │          WEB BROWSER (CLIENT)          │
+                  └─────┬──────────────┬──────────────▲────┘
+                        │              │              │
+        1. HTTP POST    │              │ 3. HTTP POST │ 6. HTTP Chunked
+        (Auth & Chat)   │              │ (File Upload)│    Stream (Video)
+                        ▼              ▼              │
+                  ┌─────┴──────────────┴──────────────┴────┐
+                  │        FLASK SERVER (PORT 5000)        │
+                  └─────┬──────────────┬──────────────▲────┘
+                        │              │              │
+         2. SMTP (TCP)  │              │ 4. TCP Sock  │ 5. UDP Socket
+         (OTP Email)    ▼              │    (Port 9001)│    Queue (Stream)
+                  ┌─────┴──────┐       ▼              │
+                  │ SMTP Host  │ ┌─────┴──────────────┴────┐
+                  │  / Outbox  │ │  TCP/UDP SOCKET ENGINES │
+                  └────────────┘ └─────┬──────────────┬────┘
+                                       │              ▲
+                          5. Write     │              │ 5. Read
+                             File      ▼              │
+                                 ┌─────┴──────────────┴────┐
+                                 │   UPLOADS DIRECTORY     │
+                                 └─────────────────────────┘
+```
+
+1. **Jalur HTTP/HTTPS (Port 5000)**: Melayani pemuatan halaman utama, autentikasi OTP, serta pengiriman & pengambilan pesan live chat (polling tiap 2 detik).
+2. **Jalur TCP Socket (Port 9001)**: Flask mengalirkan byte video yang diunggah oleh pengguna menggunakan koneksi TCP client ke TCP server background thread untuk disimpan ke folder `uploads/`.
+3. **Jalur UDP Socket (Port Dinamis)**: File video di-relay via soket UDP lokal (Sender ke Receiver) untuk memastikan transmisi video streaming berjalan lancar sebelum dialirkan ke browser.
+
+---
+
+## 🏃 Cara Menjalankan Aplikasi
+
+### 1. Prasyarat
+Pastikan Anda telah menginstal **Python 3.8+** di komputer Anda.
+
+### 2. Instalasi Dependensi
+Clone repositori ini, masuk ke direktori proyek, lalu instal pustaka pendukung:
 ```bash
-python -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-python app.py
+python -m pip install -r requirements.txt python-docx
 ```
 
-Buka dari client:
+### 3. Konfigurasi Lingkungan (Opsional)
+Secara default, aplikasi berjalan dalam **Mode Demo** (OTP email akan dicatat di konsol server dan file `outbox/emails.log`). 
 
-```text
-http://IP_VM:5000
-```
-
-Contoh jika IP VM `192.168.1.10`:
-
-```text
-http://192.168.1.10:5000
-```
-
-Pastikan port `5000` dibuka di firewall VM.
-
-
-## Kenapa cukup `python app.py`?
-
-Aplikasi ini tetap memakai beberapa protokol, tetapi dibuat dalam satu proses agar mudah dijalankan di VM:
-
-- Flask web server berjalan di port `5000` untuk UI browser.
-- TCP upload server otomatis berjalan sebagai background thread di `127.0.0.1:9001`.
-- UDP streaming dibuat saat user menonton video: file dikirim lewat socket UDP lokal, lalu hasilnya diteruskan ke browser.
-
-Jadi walaupun terminalnya hanya menjalankan `python app.py`, di dalamnya tetap ada web server, TCP socket server, dan UDP socket relay.
-
-## Log server
-
-Log HTTP bawaan seperti `GET /chat/messages` sengaja dimatikan agar terminal tidak ramai. Terminal server hanya menampilkan log penting seperti:
-
-- `LOGIN_SUCCESS` saat user berhasil login.
-- `TCP_UPLOAD` saat user upload video melalui TCP.
-- `UDP_STREAM_START` saat user mulai menonton video melalui UDP relay.
-- `CHAT` saat user mengirim live chat.
-
-Semua log penting juga tersimpan di:
-
-```bash
-logs/server.log
-```
-
-Untuk melihat log secara realtime di VM:
-
-```bash
-tail -f logs/server.log
-```
-## Email verifikasi
-
-Mode paling sederhana untuk demo:
-
-- Jalankan app tanpa konfigurasi SMTP.
-- Saat login, kode verifikasi muncul di terminal server.
-- Kode juga tersimpan di `outbox/emails.log`.
-
-Mode kirim email asli, isi environment variable:
-
-```bash
-export SMTP_HOST=smtp.gmail.com
-export SMTP_PORT=587
-export SMTP_USER=email@gmail.com
-export SMTP_PASSWORD=app_password
-export SMTP_FROM=email@gmail.com
-python app.py
-```
-
-Untuk Gmail, gunakan App Password, bukan password utama akun.
-
-### Setup Gmail di VM
-
-1. Aktifkan 2-Step Verification di akun Gmail.
-2. Buka Google Account -> Security -> App passwords.
-3. Buat App Password untuk aplikasi ini.
-4. Di folder project VM, buat file `.env`:
-
-```bash
-cp .env.example .env
-nano .env
-```
-
-Isi seperti ini:
-
+Jika ingin menggunakan Gmail asli untuk mengirim verifikasi OTP, buat file `.env` di folder utama proyek dan isi konfigurasi berikut:
 ```env
-SECRET_KEY=ganti-dengan-teks-random
+SECRET_KEY=kunci-rahasia-random
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=emailkamu@gmail.com
-SMTP_PASSWORD=app_password_gmail_16_digit
+SMTP_PASSWORD=16_digit_app_password_gmail
 SMTP_FROM=emailkamu@gmail.com
 SMTP_TLS=1
 ```
 
-Jalankan ulang server:
-
+### 4. Menjalankan Server
+Eksekusi file utama aplikasi:
 ```bash
 python app.py
 ```
+Server akan berjalan di `http://localhost:5000` (atau `http://IP_VM:5000` jika dideploy pada Virtual Machine).
 
-Saat user login, kode verifikasi akan dikirim ke alamat email yang dimasukkan di halaman login. Setelah kode benar dan login berhasil, sistem juga mengirim email notifikasi login berhasil.
+---
 
-## Alur protokol
+## 📊 Pembuatan Laporan Akademik
 
-Upload:
+Untuk membantu kebutuhan dokumentasi dan pengumpulan tugas, proyek ini menyediakan skrip pembuat laporan berformat **Microsoft Word (.docx)** secara otomatis yang sudah diformat rapi (menggunakan font **Times New Roman 12pt**, perataan Justify, spasi 1.5, dan margin standar).
 
-```text
-Browser -> Flask HTTP form -> TCP client internal -> TCP upload server -> folder uploads/
+Untuk membuat laporan tersebut, jalankan perintah berikut:
+```bash
+python generate_report.py
 ```
+Hasil laporan akan tersimpan sebagai file **`Laporan_Tugas_PJAR.docx`** di folder utama proyek Anda.
 
-Streaming:
+---
 
-```text
-File di uploads/ -> UDP sender -> UDP receiver -> Flask Response -> browser video player
-```
+## 📜 Lisensi
 
-Browser tidak bisa membuka socket UDP langsung, jadi UDP dipakai di sisi server lalu hasilnya diteruskan ke web player.
-
-
-## Live chat
-
-Live chat tersedia di halaman `Tonton UDP`. Semua pengguna yang sedang membuka halaman nonton memakai room chat yang sama. Implementasinya dibuat sederhana dengan endpoint Flask:
-
-- `GET /chat/messages` untuk mengambil pesan terbaru.
-- `POST /chat/send` untuk mengirim pesan.
-
-Browser mengambil pesan baru otomatis setiap 2 detik, jadi tidak perlu library tambahan.
-
-## Catatan demo
-
-Gunakan file video kecil. Format MP4/WebM lebih mudah diputar browser. Jika MP4 tertentu tidak langsung tampil, coba video MP4 lain yang sudah web-friendly atau WebM.
-
+Aplikasi ini dilisensikan di bawah **MIT License**. Silakan gunakan dan modifikasi untuk kebutuhan tugas akademis maupun proyek pribadi Anda!

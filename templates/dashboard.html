@@ -4,23 +4,30 @@
 <section class="grid">
   <div class="panel">
     <h1>Upload Video</h1>
-    <p>File dikirim dari web ke Flask, lalu diteruskan ke socket server TCP di {{ tcp_host }}:{{ tcp_port }}.</p>
+    <p>File dikirim dari browser, diterima Flask, lalu diunggah via socket TCP client ke TCP upload server di <code>{{ tcp_host }}:{{ tcp_port }}</code>.</p>
     <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data" class="form">
-      <label for="video">Pilih file video</label>
-      <input id="video" name="video" type="file" accept="video/*" required>
+      <label>Pilih file video</label>
+      <div class="file-upload-wrapper" id="uploadWrapper">
+        <span class="file-upload-icon">🎥</span>
+        <span class="file-upload-text" id="uploadText">Klik untuk memilih atau seret video ke sini</span>
+        <input id="video" name="video" type="file" accept="video/*" required>
+      </div>
       <button type="submit">Upload via TCP</button>
     </form>
   </div>
 
   <div class="panel">
     <h1>Daftar Video</h1>
+    <p>Daftar video yang telah diunggah ke server. Klik tonton untuk melakukan streaming video via UDP.</p>
     {% if videos %}
       <div class="video-list">
         {% for video in videos %}
           <div class="video-row">
-            <div>
-              <strong>{{ video.name }}</strong>
-              <span>{{ "%.2f"|format(video.size / 1024 / 1024) }} MB</span>
+            <div class="video-info">
+              <span class="video-name">{{ video.name }}</span>
+              <div class="video-meta">
+                <span class="video-size-badge">{{ "%.2f"|format(video.size / 1024 / 1024) }} MB</span>
+              </div>
             </div>
             <a class="button small" href="{{ url_for('watch', filename=video.name) }}">Tonton UDP</a>
           </div>
@@ -31,4 +38,22 @@
     {% endif %}
   </div>
 </section>
+
+<script>
+  const fileInput = document.getElementById('video');
+  const uploadText = document.getElementById('uploadText');
+  const uploadWrapper = document.getElementById('uploadWrapper');
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) {
+      uploadText.innerHTML = `File terpilih: <strong>${fileInput.files[0].name}</strong>`;
+      uploadWrapper.style.borderColor = 'var(--primary)';
+      uploadWrapper.style.background = 'var(--primary-glow)';
+    } else {
+      uploadText.innerHTML = `Klik untuk memilih atau seret video ke sini`;
+      uploadWrapper.style.borderColor = 'var(--line)';
+      uploadWrapper.style.background = 'rgba(30, 41, 66, 0.3)';
+    }
+  });
+</script>
 {% endblock %}

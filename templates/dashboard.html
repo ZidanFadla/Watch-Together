@@ -24,9 +24,13 @@
         {% for video in videos %}
           <div class="video-row">
             <div class="video-info">
-              <span class="video-name">{{ video.name }}</span>
+              <span class="video-name">{{ video.original_name if video.original_name else video.name }}</span>
               <div class="video-meta">
                 <span class="video-size-badge">{{ "%.2f"|format(video.size / 1024 / 1024) }} MB</span>
+                <span class="video-size-badge" title="Pengunggah: {{ video.uploader }}">👤 {{ video.uploader.split('@')[0] }}</span>
+                {% if video.uploaded_at %}
+                  <span class="video-size-badge" title="Waktu Unggah">🕒 {{ video.uploaded_at }}</span>
+                {% endif %}
               </div>
             </div>
             <a class="button small" href="{{ url_for('watch', filename=video.name) }}">Tonton UDP</a>

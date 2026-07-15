@@ -12,10 +12,18 @@ from config import LOG_DIR, SECRET_KEY, TCP_HOST, TCP_PORT, UPLOAD_DIR
 from emailer import send_login_notification_email, send_verification_email
 from tcp_upload_server import TcpUploadServer, send_file_via_tcp
 from udp_stream import stream_file_over_udp
+from db import init_db, add_video, get_all_videos, add_chat_message, get_recent_chat_messages, add_log
 
 
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
+
+# Inisialisasi database SQLite
+try:
+    init_db()
+    print("[DB] Database SQLite berhasil diinisialisasi.", flush=True)
+except Exception as exc:
+    print(f"[DB ERROR] Gagal menginisialisasi database: {exc}", flush=True)
 
 # ==========================================
 # MATIKAN LOG BAWAAN FLASK / WERKZEUG (GET, POST, 200, dll)
@@ -42,6 +50,11 @@ def write_server_log(event, detail):
     print(line, flush=True)
     with open(os.path.join(LOG_DIR, "server.log"), "a", encoding="utf-8") as log_file:
         log_file.write(line + "\n")
+
+    try:
+        add_log(event, detail)
+    except Exception as exc:
+        print(f"[DB LOG ERROR] Gagal menyimpan log ke database: {exc}", flush=True)
 
 
 def login_required(view):
@@ -124,11 +137,56 @@ def logout():
 @login_required
 def dashboard():
     os.makedirs(UPLOAD_DIR, exist_ok=True)
-    videos = []
-    for name in sorted(os.listdir(UPLOAD_DIR), reverse=True):
+    
+    # Ambil video dari disk untuk mengecek jika ada video baru di luar DB
+    disk_files = set()
+    for name in os.listdir(UPLOAD_DIR):
         path = os.path.join(UPLOAD_DIR, name)
         if os.path.isfile(path):
-            videos.append({"name": name, "size": os.path.getsize(path)})
+            disk_files.add(name)
+
+    # Ambil video dari database
+    try:
+        db_videos = get_all_videos()
+    except Exception as exc:
+        print(f"[DB ERROR] Gagal mengambil daftar video: {exc}", flush=True)
+        db_videos = []
+
+    db_filenames = {v["filename"] for v in db_videos}
+
+    # Jika ada file di disk tapi tidak ada di database, daftarkan secara otomatis
+    for filename in disk_files:
+        if filename not in db_filenames:
+            path = os.path.join(UPLOAD_DIR, filename)
+            size = os.path.getsize(path)
+            try:
+                add_video(
+                    filename=filename,
+                    original_name=filename,
+                    size=size,
+                    uploader="system@watch.together"
+                )
+            except Exception as exc:
+                print(f"[DB ERROR] Gagal mendaftarkan file disk '{filename}' ke database: {exc}", flush=True)
+    
+    # Ambil ulang setelah sinkronisasi
+    try:
+        db_videos = get_all_videos()
+    except Exception as exc:
+        pass
+
+    videos = []
+    for v in db_videos:
+        path = os.path.join(UPLOAD_DIR, v["filename"])
+        if os.path.isfile(path):
+            videos.append({
+                "name": v["filename"],
+                "original_name": v["original_name"],
+                "size": v["size"],
+                "uploader": v["uploader"],
+                "uploaded_at": v["uploaded_at"]
+            })
+            
     return render_template("dashboard.html", videos=videos, tcp_host=TCP_HOST, tcp_port=TCP_PORT)
 
 
@@ -143,6 +201,17 @@ def upload():
     original_name = uploaded.filename
     result = send_file_via_tcp(TCP_HOST, TCP_PORT, uploaded)
     if result.get("ok"):
+        # Simpan metadata video ke database SQLite
+        try:
+            add_video(
+                filename=result["filename"],
+                original_name=original_name,
+                size=result["size"],
+                uploader=session["user_email"]
+            )
+        except Exception as exc:
+            print(f"[DB ERROR] Gagal mencatat metadata video ke database: {exc}", flush=True)
+
         # Logger Upload Sukses via TCP
         write_server_log(
             "TCP_UPLOAD",
@@ -168,8 +237,12 @@ def watch(filename):
 @app.route("/chat/messages", methods=["GET"])
 @login_required
 def chat_messages_route():
-    with chat_lock:
-        return jsonify(chat_messages[-50:])
+    try:
+        messages = get_recent_chat_messages(50)
+    except Exception as exc:
+        print(f"[DB ERROR] Gagal mengambil chat: {exc}", flush=True)
+        messages = []
+    return jsonify(messages)
 
 
 @app.route("/chat/send", methods=["POST"])
@@ -179,14 +252,15 @@ def chat_send():
     if not message:
         return jsonify({"ok": False, "error": "Pesan kosong"}), 400
 
-    entry = {
-        "user": session["user_email"],
-        "message": message[:300],
-        "time": datetime.now().strftime("%H:%M"),
-    }
-    with chat_lock:
-        chat_messages.append(entry)
-        del chat_messages[:-100]
+    try:
+        entry = add_chat_message(session["user_email"], message[:300])
+    except Exception as exc:
+        print(f"[DB ERROR] Gagal menyimpan chat: {exc}", flush=True)
+        entry = {
+            "user": session["user_email"],
+            "message": message[:300],
+            "time": datetime.now().strftime("%H:%M"),
+        }
         
     # Logger Chat via TCP
     write_server_log("CHAT", f"{entry['user']}: {entry['message']}")
